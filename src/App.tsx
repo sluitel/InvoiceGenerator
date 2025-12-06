@@ -101,21 +101,21 @@ function App() {
 
   const handleFieldChange =
     (field: keyof InvoiceData) =>
-    (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      setInvoice((prev) => ({ ...prev, [field]: event.target.value }))
-    }
+      (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        setInvoice((prev) => ({ ...prev, [field]: event.target.value }))
+      }
 
   const handleItemChange =
     (id: string, field: keyof InvoiceItem) =>
-    (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      const value = event.target.value
-      setInvoice((prev) => ({
-        ...prev,
-        items: prev.items.map((item) =>
-          item.id === id ? { ...item, [field]: value } : item,
-        ),
-      }))
-    }
+      (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const value = event.target.value
+        setInvoice((prev) => ({
+          ...prev,
+          items: prev.items.map((item) =>
+            item.id === id ? { ...item, [field]: value } : item,
+          ),
+        }))
+      }
 
   const addItem = () => {
     setInvoice((prev) => ({
@@ -181,6 +181,68 @@ function App() {
     }
   }
 
+  const generateInvoice = () => {
+    try {
+      const currentDate = new Date()
+      // Issue Date = Today
+      const issueDate = currentDate
+
+      // Due Date = Today + 1 Month
+      const dueDate = new Date(currentDate)
+      dueDate.setMonth(dueDate.getMonth() + 1)
+
+      // Line Item Detail: Start of current month to End of current month
+      // (User said "detail of the line item where it says the start date and end date of the project which is always the first date of the month and the last date of the month")
+      // So we still calculate start/end of month for the line item detail, but issue/due dates are different.
+      const currentYear = currentDate.getFullYear()
+      const currentMonth = currentDate.getMonth()
+      const monthStartDate = new Date(currentYear, currentMonth, 1)
+      const monthEndDate = new Date(currentYear, currentMonth + 1, 0)
+
+      // Calculate Invoice Number
+      // Base: June 2025 (Month 5) = 001
+      const baseYear = 2025
+      const baseMonth = 5 // June is 5 in 0-indexed months
+      const monthDiff = (currentYear - baseYear) * 12 + (currentMonth - baseMonth)
+      const invoiceNumValue = monthDiff + 1
+      const calculatedInvoiceNumber = invoiceNumValue.toString().padStart(3, '0')
+
+      if (isNaN(issueDate.getTime()) || isNaN(dueDate.getTime())) {
+        window.alert('Invalid date calculation.')
+        return
+      }
+
+      // Format dates as YYYY-MM-DD
+      const formatDateForInput = (date: Date) => date.toISOString().split('T')[0]
+
+      const monthName = monthStartDate.toLocaleString('default', { month: 'long' })
+      const endDay = monthEndDate.getDate()
+
+      setInvoice(prev => {
+        if (!prev || !prev.items) {
+          console.error('Previous state is invalid:', prev)
+          return prev
+        }
+
+        const newItems = prev.items.map(item => ({
+          ...item,
+          detail: `${monthName} 1 - ${monthName} ${endDay}`
+        }))
+
+        return {
+          ...prev,
+          invoiceNumber: calculatedInvoiceNumber,
+          issueDate: formatDateForInput(issueDate),
+          dueDate: formatDateForInput(dueDate),
+          items: newItems
+        }
+      })
+    } catch (error) {
+      console.error('Error generating invoice:', error)
+      window.alert('An error occurred while generating the invoice. Check console for details.')
+    }
+  }
+
   return (
     <div className="app-shell">
       <div className="app-inner">
@@ -194,6 +256,19 @@ function App() {
 
         <div className="layout">
           <section className="form-card">
+            <div className="quick-generate-section section">
+              <h2 className="section-title">Quick Generate</h2>
+              <div className="field-grid" style={{ display: 'flex', gap: '1rem', alignItems: 'flex-end' }}>
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={generateInvoice}
+                  style={{ marginBottom: '2px' }}
+                >
+                  Quick Generate Invoice
+                </button>
+              </div>
+            </div>
             <form onSubmit={handleSubmit} className="editor">
               <div className="section">
                 <h2 className="section-title">Invoice Details</h2>
@@ -490,8 +565,7 @@ function App() {
                       </div>
                       <span className="table-value">
                         {item.quantity
-                          ? `${item.quantity} ${
-                              item.unitLabel ? item.unitLabel : ''
+                          ? `${item.quantity} ${item.unitLabel ? item.unitLabel : ''
                             }`.trim()
                           : '—'}
                       </span>
